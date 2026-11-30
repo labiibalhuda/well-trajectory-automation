@@ -1,0 +1,33 @@
+THIRD-PARTY ASSETS AND REFERENCES
+
+Bundled third-party asset
+-------------------------
+frontend/vendor/plotly.min.js is the Plotly.js library, distributed by
+Plotly, Inc. under the MIT License. Copyright (c) 2021 Plotly, Inc.
+See https://github.com/plotly/plotly.js
+
+It is bundled unmodified so this application works fully offline.
+
+
+Reference projects
+-----------------
+The architecture and core algorithms follow these open-source projects, each
+mapped to a distinct role in PLAN.md section 3:
+
+  asad1947/WellPathOptimizer                optimisation & simulation engine
+  jonnymaserati/welleng                     3D survey physics, CLC connectors
+  pro-well-plan/well_profile                parametric profiles and plotting
+  Open-Source-Drilling-Community/Trajectory  minimum curvature reference
+  aliakseis/WellTrajectoryCalculator        survey table and summary formatting
+  ashhorsman/trajectory-planner             multi-target waypoint chaining
+
+These are separate works by their respective authors. They are not covered by
+this project's MIT license and are not redistributed here. See each project's
+repository for its own licence terms.
+
+
+Excluded from version control
+-----------------------------
+keep_alive.py is a local server-launch helper specific to the machine this
+project was developed on and is intentionally git-ignored. Use
+`.venv/bin/python run.py` to start the application.
