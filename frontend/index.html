@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Well Trajectory Designer</title>
+<link rel="stylesheet" href="/styles.css">
+<header>
+  <h1>Well Trajectory Designer</h1>
+  <span class="sub">Automated 3D Directional Wellbore Trajectory Designer</span>
+  <div class="hdr-right">
+    <button class="preset" data-p="1">Preset 1: Horizontal Pad Well (Unknown HD)</button>
+    <button class="preset" data-p="2">Preset 2: Multi-Target Directional</button>
+    <button class="preset" data-p="3">Preset 3: Lateral-Only Mode</button>
+    <div class="unit"><button class="u on" data-u="m">Metric</button>
+    <button class="u" data-u="ft">Imperial</button></div>
+  </div>
+</header>
+<main>
+<section class="rail">
+  <div class="card"><h2><span class="num">1</span> Surface Location</h2>
+  <div class="seg"><button class="cm on" data-m="ne">Local North / East</button><button class="cm" data-m="ll">Lat / Lon (WGS84)</button></div>
+  <div class="row2" id="nebox"><label>North (m)<input id="north_in" type="number" value="0"></label>
+  <label>East (m)<input id="east_in" type="number" value="0"></label></div>
+  <div id="llbox" style="display:none"><div class="row2">
+  <label>Latitude deg<input id="lat_in" type="number" step="0.0001" placeholder="29.76"></label>
+  <label>Longitude deg<input id="lon_in" type="number" step="0.0001" placeholder="-95.37"></label></div></div>
+  <details class="opt"><summary>Optional Datum</summary>
+  <label>Well Name<input id="well" type="text" value="Well-01"></label>
+  <label>RKB Elevation (m)<input id="rkb" type="number" value="0"></label></details>
+  </div>
+  <div class="card"><h2><span class="num">2</span> Target Definition</h2>
+  <div class="seg"><button class="tm on" data-t="spec">Option A: Specific Target(s)</button><button class="tm" data-t="lat">Option B: Unknown Target</button></div>
+  <div id="specbox"><div class="tgt" data-i="0">
+  <label>T1 North (m)<input class="tn" type="number" value="800"></label>
+  <label>T1 East (m)<input class="te" type="number" value="0"></label>
+  <label>TVD (m)<input class="tt" type="number" value="2000"></label>
+  <div class="row2"><label>Inc ° <em>Auto</em><input class="ti" type="number" placeholder="auto"></label>
+  <label>Azi ° <em>Auto</em><input class="ta" type="number" placeholder="auto"></label></div>
+  </div><button id="addtgt">+ Add Target Waypoint</button></div>
+  </div>
+  <div id="latbox" style="display:none">
+  <label>Lateral Length (m) *<input id="latlen" type="number" value="1000"></label>
+  <label>Target TVD (m) *<input id="ltvd" type="number" value="2000"></label>
+  <label>Reservoir Dip Inc °<input id="dip" type="number" value="90" step="0.5"></label>
+  <label>Target Azi ° <em>Auto</em><input id="lazi" type="number" placeholder="auto"></label>
+  </div>
+  </div>
+  <div class="card"><h2><span class="num">3</span> KOP &amp; Horizontal Displacement</h2>
+  <div class="seg"><button class="hd on" data-h="unk">Unknown HD (Auto-Simulate KOP)</button><button class="hd" data-h="kwn">Known HD to Heel</button></div>
+  <div id="hdbanner" class="banner">Engine will simulate feasible KOP &amp; BUR pairs to find the Top 3 optimal trajectories.</div>
+  <div id="hdbox" style="display:none"><label>HD to Heel (m)<input id="hdin" type="number" value="600"></label></div>
+  </div>
+  <details class="opt"><summary>Drilling Limits &amp; Solver Settings <em>Max DLS: 3.0°/30m · Min KOP: 150m</em></summary>
+  <div class="row2"><label>Min KOP (m)<input id="kop" type="number" value="150"></label>
+  <label>Max DLS °/30m<input id="dls" type="number" value="3" step="0.1"></label></div>
+  <div class="row2"><label>Min BUR<input id="minbur" type="number" value="1" step="0.1"></label>
+  <label>Tolerance (m)<input id="tol" type="number" value="5"></label></div>
+  <label>Simulation Runs<input id="runs" type="number" value="500" step="50"></label>
+  </details>
+  </div>
+  <div id="err" class="warn" style="display:none;color:#A8322D"></div>
+  <button id="go">Generate Top 3 Trajectories</button>
+</section>
+
+<section class="work">
+  <div id="advisory" class="warn" style="display:none"></div>
+  <div id="cands"></div>
+  <div id="tabs"><button class="tab on" data-t="chart">3D Trajectory</button>
+  <button class="tab" data-t="vs">Vertical Section</button>
+  <button class="tab" data-t="plan">Plan View</button>
+  <button class="tab" data-t="dls">Dogleg Severity</button></div>
+  <div id="chart"></div>
+  <div class="tblwrap"><input id="search" placeholder="Search stations…">
+  <table id="sv"><thead><tr><th>Station</th><th>MD</th><th>Inc</th><th>Azi</th><th>TVD</th>
+  <th>North</th><th>East</th><th>VS</th><th>DLS</th><th>Section</th></tr></thead><tbody></tbody></table></div>
+  <pre id="out">Click Generate.</pre>
+</section>
+</main>
+<script src="/vendor/plotly.min.js"></script>
+<script src="/app.js"></script>
