@@ -1,16 +1,14 @@
 from fastapi import HTTPException
 import uuid
+import math
 JOBS = {}
 from fastapi import APIRouter
 from backend.models.schemas import TrajectoryDesignRequest
-from backend.core.solver import lateral_kop, trajectory_stations
-from backend.core.solver import lateral_at_dip
-from backend.core.solver import lateral_geometry
-from backend.core.optimizer import pick_top3
-from backend.core.optimizer import lhs_candidates
-from backend.core.optimizer import summarize
-from backend.core.optimizer import lhs_candidates, score_pool, pick_top3, distinct3
+from backend.core.solver import lateral_kop, trajectory_stations, lateral_at_dip, lateral_geometry
+from backend.core.optimizer import lhs_candidates, score_pool, pick_top3, distinct3, summarize
 from backend.core.geodesy import latlon_to_utm
+from fastapi.responses import Response
+from backend.core.exporter import stations_to_csv, summary_md, report_html, summary_md_rank
 
 router = APIRouter()
 
@@ -22,6 +20,14 @@ def optimize(req: TrajectoryDesignRequest):
             "message": "Max DLS too low for min BUR",
             "suggested_max_dls": req.constraints.min_bur})
     tvd = req.lateral_only.target_tvd or (req.targets[0].tvd if req.targets else 2000.0)
+    _d = min(req.lateral_only.reservoir_dip_inc or 90.0, 180.0)
+    _s = math.sin(math.radians(_d)) or 1.0
+    _need = req.constraints.min_kop + 180.0*30.0/(math.pi*req.constraints.max_dls)*_s
+    if tvd < _need:
+        raise HTTPException(status_code=422, detail={
+            "message": "Target TVD too shallow for this profile.",
+            "required_tvd": round(_need, 1),
+            "suggested_max_dls": round(180.0*30.0*_s/(math.pi*max(tvd-req.constraints.min_kop,1.0)), 2)})
     if req.constraints.hd_mode == "KNOWN" and req.constraints.known_hd_to_heel:
         need = _solve_bur_for_hd(tvd, req.constraints.known_hd_to_heel,
                                  req.constraints.min_bur, req.constraints.max_dls)
@@ -73,16 +79,19 @@ def optimize(req: TrajectoryDesignRequest):
         c["stations"] = lateral_at_dip(c["kop"], c["bur"], c["td"], lat, dip, azi)
         c["hold_inc"] = dip
         c["azi"] = azi
+    tol_r = req.targets[0].tolerance_radius if req.targets else 5.0
+    if req.lateral_only.enabled:
+        tol_r = 5.0
+    for c in picked:
+        c["hit_error_m"] = float(_hit_error(c, req))
+        c["within_tolerance"] = bool(c["hit_error_m"] <= tol_r)
     rkb = req.constraints.rkb_elevation
     for c in picked:
         for s in c.get("stations", []):
             s["tvd"] = s["tvd"] + rkb
-    dip = req.lateral_only.reservoir_dip_inc or 90.0
     for c in picked:
         c["eob"] = c["kop"] + (90.0 / c["bur"]) * 30.0
-        c["hold_inc"] = dip
         c["dor"] = 0.0
-        c["azi"] = azi
         c["lat"] = lat
     jid = uuid.uuid4().hex
     out = []
@@ -95,25 +104,20 @@ def optimize(req: TrajectoryDesignRequest):
         sc["export_urls"] = {"csv": f"/api/export/{jid}/{i}/csv",
                              "md": f"/api/export/{jid}/{i}/md",
                              "html": f"/api/export/{jid}/{i}/html"}
+        sc["hit_error_m"] = c.get("hit_error_m", 0.0)
+        sc["within_tolerance"] = c.get("within_tolerance", True)
         out.append(sc)
     JOBS[jid] = out
     return {"job_id": jid, "candidates": out}
-
-from fastapi.responses import Response
-from backend.core.exporter import stations_to_csv
 
 @router.get("/api/export/csv")
 def export_csv():
     stations = [{"md": 0, "inc": 0, "azi": 0, "tvd": 0, "north": 0, "east": 0, "vs": 0, "dls": 0, "section_type": "vertical"}]
     return Response(stations_to_csv(stations), media_type="text/csv")
 
-from backend.core.exporter import summary_md
-
 @router.get("/api/export/md")
 def export_md():
     return Response(summary_md("Well-01", []), media_type="text/markdown")
-
-from backend.core.exporter import report_html
 
 @router.get("/api/export/html")
 def export_html():
@@ -125,8 +129,6 @@ def export_job_csv(job_id: str, rank: int):
     if not job or rank < 1 or rank > len(job):
         raise HTTPException(status_code=404, detail="job or rank not found")
     return Response(stations_to_csv(job[rank - 1].get("stations", [])), media_type="text/csv")
-
-from backend.core.exporter import summary_md_rank
 
 @router.get("/api/export/{job_id}/{rank}/md")
 def export_job_md(job_id: str, rank: int):
@@ -154,3 +156,20 @@ def _solve_bur_for_hd(tvd, hd, min_bur, max_dls):
             best, best_gap = bur, gap
         bur = round(bur + 0.05, 2)
     return best
+
+
+def _hit_error(cand, req):
+    """3D distance from the terminal station to the requested target, metres."""
+    st = cand.get("stations") or []
+    if not st:
+        return 0.0
+    last = st[-1]
+    tgt = req.targets[0] if req.targets else None
+    tvd = (req.lateral_only.target_tvd if req.lateral_only.enabled
+           else (tgt.tvd if tgt else last["tvd"]))
+    dt = last["tvd"] - tvd
+    dn = de = 0.0
+    if tgt and tgt.location and tgt.location.north is not None:
+        dn = last["north"] - tgt.location.north
+        de = last["east"] - tgt.location.east
+    return (dn * dn + de * de + dt * dt) ** 0.5

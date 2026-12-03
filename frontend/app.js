@@ -81,8 +81,8 @@ function applyPreset(n){
 function buildTargets(){
   return [...document.querySelectorAll("#specbox .tgt")].map(el=>({
     name:"Target "+(+el.dataset.i+1),
-    location:{mode:"NE",north:+el.querySelector(".tn").value,
-              east:+el.querySelector(".te").value},
+    location:{mode:"NE",north:toSI(el.querySelector(".tn").id,"u_north"),
+              east:toSI(el.querySelector(".te").id,"u_east")},
     tvd:+el.querySelector(".tt").value,
     inclination:el.querySelector(".ti").value===""?null:+el.querySelector(".ti").value,
     azimuth:el.querySelector(".ta").value===""?null:+el.querySelector(".ta").value,
@@ -136,12 +136,12 @@ function renderCards(d){
     return `<div class="cand c${i+1}" data-r="${c.rank||i+1}">
     <h3>#${c.rank||i+1} · ${c.strategy_label||titles[i]||"Candidate"}</h3>
     <div class="kpi">
-    <span><b>KOP</b> ${Math.round(p.kop||0)} m</span>
-    <span><b>BUR</b> ${p.bur||0}</span>
-    <span><b>TD</b> ${Math.round(p.td||0)} m</span>
-    <span><b>HD to Heel</b> ${Math.round(p.hd_to_heel||0)} m</span>
-    <span><b>Max DLS</b> ${p.max_dls||0}</span>
-    <span><b>Hold Inc</b> ${Math.round(p.hold_inclination||0)}°</span></div>
+    <span data-count="${Math.round(p.kop||0)}"><b>KOP</b> ${Math.round(p.kop||0)} m</span>
+    <span data-count="${p.bur||0}"><b>BUR</b> ${p.bur||0}</span>
+    <span data-count="${Math.round(p.td||0)}"><b>TD</b> ${Math.round(p.td||0)} m</span>
+    <span data-count="${Math.round(p.hd_to_heel||0)}"><b>HD to Heel</b> ${Math.round(p.hd_to_heel||0)} m</span>
+    <span data-count="${p.max_dls||0}"><b>Max DLS</b> ${p.max_dls||0}</span>
+    <span data-count="${Math.round(p.hold_inclination||0)}"><b>Hold Inc</b> ${Math.round(p.hold_inclination||0)}°</span></div>
     <div class="ex"><a href="${(c.export_urls||{}).csv||"#"}" download>CSV</a>
     <a href="${(c.export_urls||{}).md||"#"}" download>MD</a>
     <a href="${(c.export_urls||{}).html||"#"}" target="_blank">HTML</a></div></div>`;
@@ -201,3 +201,32 @@ function wireCards(d){
 const _sv=document.getElementById("search");
 if(_sv)_sv.oninput=()=>window.__lastStations&&fillTable2(window.__lastStations);
 
+const M2FT = 3.280839895;
+function convInit(){
+  const a = document.getElementById("c_ft"), b = document.getElementById("c_m");
+  if (a) a.oninput = () => { if (a.value !== "") document.getElementById("o_m").textContent = (parseFloat(a.value) * 0.3048).toFixed(3); };
+  if (b) b.oninput = () => { if (b.value !== "") document.getElementById("o_ft").textContent = (parseFloat(b.value) * M2FT).toFixed(3); };
+}
+document.addEventListener("DOMContentLoaded", convInit);
+
+function toM(v, unit){ const n = parseFloat(v); return isNaN(n) ? 0 : (unit === "ft" ? n * 0.3048 : n); }
+function fromM(m, unit){ return unit === "ft" ? m / 0.3048 : m; }
+function unitSuffix(unit){ return unit === "ft" ? "ft" : "m"; }
+
+
+var _cx=document.getElementById("convbox"),_cb=document.getElementById("convbtn");
+if(_cx&&_cb){
+  _cx.classList.add("collapsed");
+  _cb.onclick=function(){_cx.classList.toggle("collapsed");};
+}
+
+function uVal(id,sel){const v=parseFloat(document.getElementById(id).value);
+  const u=(document.getElementById(sel)||{}).value||"m";
+  return isNaN(v)?0:(u==="ft"?v*0.3048:v);}
+
+(function(){const _br=window.buildRequest;if(!_br)return;
+ window.buildRequest=function(){const b=_br();
+  if(b.lateral_only&&b.lateral_only.enabled){
+   b.lateral_only.lateral_length=uVal("latlen","u_latlen");
+   b.lateral_only.target_tvd=uVal("ltvd","u_ltvd");}
+  return b;};})();

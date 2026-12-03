@@ -49,3 +49,16 @@ input{width:100%;padding:7px;border:1px solid var(--bd);border-radius:6px;margin
   border-radius:6px;padding:3px 8px;background:#fff}
 .cand{cursor:pointer}
 .cand:hover{border-color:var(--ac)}
+#convbox{position:fixed;right:14px;bottom:14px;width:170px;background:var(--card);
+  border:1px solid var(--bd);border-radius:10px;padding:8px 10px;font-size:12px;
+  box-shadow:0 4px 14px rgba(35,31,28,.10);z-index:50;opacity:.55;transition:opacity .15s}
+#convbox:hover,#convbox:focus-within{opacity:1}
+#convbox>*:not(h4){display:none}
+#convbox:hover>*:not(h4),#convbox:focus-within>*:not(h4){display:block}
+#convbox h4{margin:0;font-size:12px;cursor:default}
+#convbox h4{margin:0 0 8px;font-size:13px}
+#convbox label{margin-top:6px}
+#convbox input{margin-top:2px}
+.cres{margin-top:2px;color:var(--tl);font-weight:600;font-variant-numeric:tabular-nums}
+select.tu{width:auto;padding:2px 6px;border:1px solid var(--bd);border-radius:6px;
+  font-size:11px;margin-left:4px}

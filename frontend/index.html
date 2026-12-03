@@ -1,78 +1,1296 @@
 <!doctype html>
-<meta charset="utf-8">
-<title>Well Trajectory Designer</title>
-<link rel="stylesheet" href="/styles.css">
-<header>
-  <h1>Well Trajectory Designer</h1>
-  <span class="sub">Automated 3D Directional Wellbore Trajectory Designer</span>
-  <div class="hdr-right">
-    <button class="preset" data-p="1">Preset 1: Horizontal Pad Well (Unknown HD)</button>
-    <button class="preset" data-p="2">Preset 2: Multi-Target Directional</button>
-    <button class="preset" data-p="3">Preset 3: Lateral-Only Mode</button>
-    <div class="unit"><button class="u on" data-u="m">Metric</button>
-    <button class="u" data-u="ft">Imperial</button></div>
-  </div>
-</header>
-<main>
-<section class="rail">
-  <div class="card"><h2><span class="num">1</span> Surface Location</h2>
-  <div class="seg"><button class="cm on" data-m="ne">Local North / East</button><button class="cm" data-m="ll">Lat / Lon (WGS84)</button></div>
-  <div class="row2" id="nebox"><label>North (m)<input id="north_in" type="number" value="0"></label>
-  <label>East (m)<input id="east_in" type="number" value="0"></label></div>
-  <div id="llbox" style="display:none"><div class="row2">
-  <label>Latitude deg<input id="lat_in" type="number" step="0.0001" placeholder="29.76"></label>
-  <label>Longitude deg<input id="lon_in" type="number" step="0.0001" placeholder="-95.37"></label></div></div>
-  <details class="opt"><summary>Optional Datum</summary>
-  <label>Well Name<input id="well" type="text" value="Well-01"></label>
-  <label>RKB Elevation (m)<input id="rkb" type="number" value="0"></label></details>
-  </div>
-  <div class="card"><h2><span class="num">2</span> Target Definition</h2>
-  <div class="seg"><button class="tm on" data-t="spec">Option A: Specific Target(s)</button><button class="tm" data-t="lat">Option B: Unknown Target</button></div>
-  <div id="specbox"><div class="tgt" data-i="0">
-  <label>T1 North (m)<input class="tn" type="number" value="800"></label>
-  <label>T1 East (m)<input class="te" type="number" value="0"></label>
-  <label>TVD (m)<input class="tt" type="number" value="2000"></label>
-  <div class="row2"><label>Inc ° <em>Auto</em><input class="ti" type="number" placeholder="auto"></label>
-  <label>Azi ° <em>Auto</em><input class="ta" type="number" placeholder="auto"></label></div>
-  </div><button id="addtgt">+ Add Target Waypoint</button></div>
-  </div>
-  <div id="latbox" style="display:none">
-  <label>Lateral Length (m) *<input id="latlen" type="number" value="1000"></label>
-  <label>Target TVD (m) *<input id="ltvd" type="number" value="2000"></label>
-  <label>Reservoir Dip Inc °<input id="dip" type="number" value="90" step="0.5"></label>
-  <label>Target Azi ° <em>Auto</em><input id="lazi" type="number" placeholder="auto"></label>
-  </div>
-  </div>
-  <div class="card"><h2><span class="num">3</span> KOP &amp; Horizontal Displacement</h2>
-  <div class="seg"><button class="hd on" data-h="unk">Unknown HD (Auto-Simulate KOP)</button><button class="hd" data-h="kwn">Known HD to Heel</button></div>
-  <div id="hdbanner" class="banner">Engine will simulate feasible KOP &amp; BUR pairs to find the Top 3 optimal trajectories.</div>
-  <div id="hdbox" style="display:none"><label>HD to Heel (m)<input id="hdin" type="number" value="600"></label></div>
-  </div>
-  <details class="opt"><summary>Drilling Limits &amp; Solver Settings <em>Max DLS: 3.0°/30m · Min KOP: 150m</em></summary>
-  <div class="row2"><label>Min KOP (m)<input id="kop" type="number" value="150"></label>
-  <label>Max DLS °/30m<input id="dls" type="number" value="3" step="0.1"></label></div>
-  <div class="row2"><label>Min BUR<input id="minbur" type="number" value="1" step="0.1"></label>
-  <label>Tolerance (m)<input id="tol" type="number" value="5"></label></div>
-  <label>Simulation Runs<input id="runs" type="number" value="500" step="50"></label>
-  </details>
-  </div>
-  <div id="err" class="warn" style="display:none;color:#A8322D"></div>
-  <button id="go">Generate Top 3 Trajectories</button>
-</section>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FAF7F2">
+  <title>Well Trajectory Planner</title>
+  <link rel="stylesheet" href="styles.css">
 
-<section class="work">
-  <div id="advisory" class="warn" style="display:none"></div>
-  <div id="cands"></div>
-  <div id="tabs"><button class="tab on" data-t="chart">3D Trajectory</button>
-  <button class="tab" data-t="vs">Vertical Section</button>
-  <button class="tab" data-t="plan">Plan View</button>
-  <button class="tab" data-t="dls">Dogleg Severity</button></div>
-  <div id="chart"></div>
-  <div class="tblwrap"><input id="search" placeholder="Search stations…">
-  <table id="sv"><thead><tr><th>Station</th><th>MD</th><th>Inc</th><th>Azi</th><th>TVD</th>
-  <th>North</th><th>East</th><th>VS</th><th>DLS</th><th>Section</th></tr></thead><tbody></tbody></table></div>
-  <pre id="out">Click Generate.</pre>
-</section>
-</main>
-<script src="/vendor/plotly.min.js"></script>
-<script src="/app.js"></script>
+  <style>
+    /* Layout overrides; palette and component styling remain in styles.css. */
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { height: 100vh; height: 100dvh; overflow: hidden; }
+    button, input, select { font: inherit; }
+    button, select, input { min-height: 44px; }
+    button { margin-top: 0; }
+    button:focus-visible, input:focus-visible, select:focus-visible,
+    [tabindex]:focus-visible, summary:focus-visible {
+      outline: 3px solid var(--tl);
+      outline-offset: 3px;
+    }
+
+    .app-header {
+      height: 64px;
+      padding: 0 24px;
+      flex-wrap: nowrap;
+      gap: 20px;
+    }
+    .brand { flex: 0 0 auto; }
+    .brand .sub { display: block; margin-top: 3px; }
+
+    .surface-tabs {
+      display: flex;
+      flex: 0 1 520px;
+      min-width: 0;
+      margin-left: auto;
+      gap: 4px;
+      overflow-x: auto;
+      flex-wrap: nowrap;
+      scrollbar-width: thin;
+    }
+    .surface-tabs button {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      width: auto;
+      padding: 10px 14px;
+      color: var(--mu);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+    .surface-tabs button[aria-selected="true"] {
+      color: var(--tx);
+      background: var(--bg);
+      border-color: var(--bd);
+      box-shadow: inset 0 -3px var(--ac);
+      font-weight: 700;
+    }
+    .nav-icon { font-size: 20px; line-height: 1; }
+
+    .unit-switch {
+      display: flex;
+      flex: 0 0 auto;
+      gap: 2px;
+      padding: 3px;
+      border: 1px solid var(--bd);
+      border-radius: 999px;
+    }
+    .unit-switch .u {
+      width: auto;
+      min-height: 44px;
+      padding: 7px 12px;
+      color: var(--tx);
+      border: 0;
+      background: transparent;
+    }
+
+    main.workspace {
+      display: block;
+      height: calc(100vh - 64px);
+      height: calc(100dvh - 64px);
+      padding: 16px 24px 72px;
+      min-width: 0;
+    }
+    .surface {
+      height: 100%;
+      min-width: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+      padding: 20px;
+    }
+    #panel-inputs { display: flex; flex-direction: column; }
+    .surface-heading { margin-bottom: 18px; }
+    .surface-heading h2 { margin: 0 0 5px; font-size: 21px; }
+    .surface-heading p { margin: 0; color: var(--mu); font-size: 13px; }
+    .steps {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr 1fr;
+      align-items: start;
+      gap: 14px;
+      flex: 1 0 auto;
+    }
+    .step { min-width: 0; padding: 18px; }
+    .step h3 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 16px;
+      font-size: 15px;
+    }
+    .num { flex-shrink: 0; }
+    .field { display: block; margin: 12px 0 0; color: var(--tx); }
+    .field > span:first-child { font-size: 13px; font-weight: 600; }
+    .field small, .field-help {
+      display: block;
+      margin: 4px 0 6px;
+      color: var(--mu);
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 1.45;
+    }
+    .entry {
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      min-width: 0;
+    }
+    .entry input { flex: 1 1 0; min-width: 0; margin: 0; }
+    .entry select, select.tu {
+      flex: 0 0 auto;
+      max-width: 120px;
+      min-height: 44px;
+      margin: 0;
+      padding: 7px;
+      color: var(--tx);
+      background: var(--card);
+      border: 1px solid var(--bd);
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    .entry .suffix {
+      display: flex;
+      align-items: center;
+      padding: 0 9px;
+      color: var(--mu);
+      font-size: 12px;
+    }
+    .seg { margin-top: 12px; }
+    .seg button, .preset, .tab {
+      width: auto;
+      min-height: 44px;
+      color: var(--tx);
+      background: var(--card);
+      border: 1px solid var(--bd);
+    }
+    .preset-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+    .tgt { padding: 12px; margin-top: 12px; }
+    .tgt legend { padding: 0 5px; color: var(--mu); font-size: 12px; }
+    .secondary {
+      width: auto;
+      padding: 9px 12px;
+      color: var(--tx);
+      background: var(--bg);
+      border: 1px solid var(--bd);
+    }
+    .secondary:hover { background: var(--bd); }
+    .rmtgt { margin-top: 12px; }
+    #addtgt { width: 100%; }
+    .generate-footer {
+      position: sticky;
+      bottom: 0;
+      z-index: 5;
+      flex-shrink: 0;
+      margin-top: 18px;
+      padding: 12px 0 0;
+      border-top: 1px solid var(--bd);
+      background: var(--card);
+    }
+    #go { min-height: 48px; font-weight: 700; }
+    #err:empty { display: none; }
+    #err { margin: 0 0 10px; color: #8B3029; font-size: 13px; }
+    #advisory { margin-bottom: 12px; }
+
+    #cands { margin-top: 18px; }
+    .cand { min-width: 0; }
+    .cand p { color: var(--mu); font-size: 13px; line-height: 1.5; }
+    .cand.placeholder { cursor: default; }
+    .candidate-rank {
+      display: block;
+      margin-bottom: 18px;
+      color: var(--mu);
+      font-size: 12px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .raw-output { margin-top: 20px; color: var(--mu); font-size: 13px; }
+    .raw-output summary { cursor: pointer; min-height: 44px; padding: 12px 0; }
+
+    #tabs {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    #tabs .tab { flex-shrink: 0; padding: 9px 15px; font-size: 13px; }
+    #chart {
+      height: clamp(300px, 56vh, 680px);
+      min-width: 0;
+      margin-top: 16px;
+      border: 1px solid var(--bd);
+      border-radius: 8px;
+    }
+    .chart-note { margin: 12px 0 0; color: var(--mu); font-size: 12px; }
+
+    .search-field { max-width: 480px; margin-bottom: 16px; }
+    #search { border: 1px solid var(--bd); border-radius: 6px; }
+    .tblwrap { max-height: 58vh; overflow: auto; }
+    #sv {
+      width: 100%;
+      border-collapse: collapse;
+      white-space: nowrap;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    #sv caption { padding: 12px; text-align: left; color: var(--mu); }
+    #sv th, #sv td {
+      padding: 12px;
+      border-bottom: 1px solid var(--bd);
+      text-align: right;
+    }
+    #sv th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--bg);
+      font-weight: 600;
+    }
+    #sv th:first-child, #sv td:first-child,
+    #sv th:last-child, #sv td:last-child { text-align: left; }
+    #sv tbody tr:hover { background: var(--bg); }
+
+    /* Override the legacy converter's hover-only child visibility rules. */
+    #convbox {
+      position: fixed;
+      right: 24px;
+      left: auto;
+      bottom: 12px;
+      z-index: 50;
+      width: auto;
+      max-width: calc(100vw - 24px);
+      padding: 0;
+      opacity: 1;
+    }
+    #convbox > #convbtn {
+      display: block;
+      width: 100%;
+      min-height: 44px;
+      margin: 0;
+      padding: 10px 18px;
+      color: var(--tx);
+      background: var(--card);
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    #convbox > #convbody:not([hidden]) {
+      display: block;
+      width: 300px;
+      max-width: calc(100vw - 24px);
+      max-height: min(460px, 65vh);
+      overflow-y: auto;
+      padding: 14px;
+      border-top: 1px solid var(--bd);
+    }
+    .converter-heading { display: flex; align-items: center; justify-content: space-between; }
+    .converter-heading h2 { margin: 0; font-size: 15px; }
+    #convx { width: auto; min-width: 44px; padding: 8px; }
+    .cres { display: block; margin: 7px 0 12px; }
+
+    @media (max-width: 900px) {
+      .app-header { padding: 0 12px; gap: 8px; justify-content: space-between; }
+      .brand { min-width: 0; flex-shrink: 1; }
+      .brand h1 { font-size: 15px; }
+      .brand .sub { font-size: 11px; }
+      .unit-switch .u { padding: 6px 8px; font-size: 11px; }
+
+      .surface-tabs {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 100;
+        display: flex;
+        width: 100%;
+        margin: 0;
+        padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+        gap: 4px;
+        background: var(--card);
+        border-top: 1px solid var(--bd);
+      }
+      .surface-tabs button {
+        flex: 1 0 0;
+        flex-direction: column;
+        min-width: 60px;
+        min-height: 60px;
+        padding: 7px 4px;
+        gap: 5px;
+        font-size: 11px;
+      }
+      main.workspace {
+        height: calc(100vh - 64px - 69px - env(safe-area-inset-bottom));
+        height: calc(100dvh - 64px - 69px - env(safe-area-inset-bottom));
+        padding: 12px 12px 64px;
+      }
+      .surface { padding: 14px; }
+      .steps, .row2, #cands { grid-template-columns: 1fr; }
+      .step { padding: 14px; }
+      input, select, select.tu { font-size: 16px; }
+      #chart { height: 380px; }
+      #convbox {
+        right: 12px;
+        bottom: calc(79px + env(safe-area-inset-bottom));
+      }
+      #convbox > #convbody:not([hidden]) { max-height: 50vh; }
+    }
+
+    @media (forced-colors: active) {
+      .surface-tabs button[aria-selected="true"],
+      .on { outline: 2px solid Highlight; }
+    }
+  
+
+/* Keep colour and focus cues in reduced-motion mode; gate only motion. */
+:root {
+  --accent-soft: #FBEAE2;
+  --teal-soft: #E5F1EE;
+  --ochre-soft: #FBF0DA;
+  --error-bg: #FCEBE5;
+  --error-text: #963C28;
+  --success-bg: #E6F2E8;
+  --success-text: #28603B;
+}
+
+header {
+  background: linear-gradient(115deg, #FFFCF8, #F6EFE4);
+  border-bottom: 1px solid var(--border);
+}
+
+#inputs   { border-top: 3px solid var(--accent); }
+#results  { border-top: 3px solid var(--teal); }
+#charts   { border-top: 3px solid var(--ochre); }
+#stations { border-top: 3px solid var(--teal); }
+
+.cand {
+  --identity: var(--accent);
+  --identity-soft: var(--accent-soft);
+  --badge-bg: var(--accent-hover);
+  --badge-text: #fff;
+  background: var(--identity-soft);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--identity);
+}
+
+.cand:is(.c2, #c2) {
+  --identity: var(--teal);
+  --identity-soft: var(--teal-soft);
+  --badge-bg: var(--teal);
+}
+
+.cand:is(.c3, #c3) {
+  --identity: var(--ochre);
+  --identity-soft: var(--ochre-soft);
+  --badge-bg: var(--ochre);
+  --badge-text: var(--text);
+}
+
+.cand .badge {
+  background: var(--badge-bg);
+  color: var(--badge-text);
+  font-weight: 700;
+}
+
+:is(.unit-pill, .segmented) :is(button, [role="radio"]) {
+  background: var(--card);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+:is(.unit-pill, .segmented) :is(
+  .active, [aria-pressed="true"], [aria-checked="true"]
+) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: #fff;
+}
+
+#advisory,
+#err {
+  background: var(--error-bg);
+  color: var(--error-text);
+  border-inline-start: 3px solid var(--error-text);
+}
+
+:is(#advisory, #err).success,
+:is(#advisory, #err)[data-state="success"] {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-inline-start-color: var(--success-text);
+}
+
+:is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) {
+  background: var(--error-bg);
+  border-color: var(--error-text);
+}
+
+:is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 4px var(--teal-soft);
+}
+
+button:focus-visible,
+[role="tab"]:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+
+#go:disabled {
+  cursor: progress;
+}
+
+[data-count] {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel-enter {
+    animation: panelIn 180ms ease-out both;
+  }
+
+  button {
+    transition: transform 120ms ease-out;
+  }
+
+  .cand {
+    transition: transform 150ms ease-out, box-shadow 150ms ease-out;
+    animation: candidateIn 180ms ease-out backwards;
+  }
+
+  .cand:nth-child(1) { animation-delay: 0ms; }
+  .cand:nth-child(2) { animation-delay: 60ms; }
+  .cand:nth-child(3) { animation-delay: 120ms; }
+
+  @media (hover: hover) and (pointer: fine) {
+    button:not(:disabled):hover {
+      transform: translateY(-1px);
+    }
+
+    .cand:hover {
+      transform: translateY(-2px);
+      box-shadow:
+        0 7px 18px rgb(63 43 26 / 10%),
+        inset 0 0 18px rgb(255 255 255 / 65%);
+    }
+  }
+
+  button:not(:disabled):active {
+    transform: scale(.98);
+  }
+
+  #go:disabled {
+    background-image: linear-gradient(
+      105deg,
+      transparent 35%,
+      rgb(255 255 255 / 35%) 50%,
+      transparent 65%
+    );
+    background-size: 250% 100%;
+    background-repeat: no-repeat;
+    animation: progressShimmer 1.4s linear infinite;
+  }
+
+  #chart {
+    animation: chartIn .4s ease-out both;
+  }
+
+  #convbox.converter-enter {
+    transform-origin: top right;
+    animation: converterIn 150ms ease-out both;
+  }
+
+  @keyframes panelIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes candidateIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes progressShimmer {
+    from { background-position: 150% 0; }
+    to   { background-position: -150% 0; }
+  }
+
+  @keyframes chartIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  @keyframes converterIn {
+    from { opacity: 0; transform: scale(.98); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+}
+
+</style>
+</head>
+
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <h1>Well Trajectory Planner</h1>
+      <span class="sub">Define the well. Compare the path.</span>
+    </div>
+
+    <!-- The same tab strip becomes the mobile bottom bar. -->
+    <nav class="surface-tabs" role="tablist" aria-label="Planner surfaces">
+      <button id="tab-inputs" type="button" role="tab"
+              data-tab="inputs" aria-controls="panel-inputs"
+              aria-selected="true" tabindex="0">
+        <span class="nav-icon" aria-hidden="true">⌖</span>
+        <span>Inputs</span>
+      </button>
+      <button id="tab-results" type="button" role="tab"
+              data-tab="results" aria-controls="panel-results"
+              aria-selected="false" tabindex="-1">
+        <span class="nav-icon" aria-hidden="true">≡</span>
+        <span>Results</span>
+      </button>
+      <button id="tab-charts" type="button" role="tab"
+              data-tab="charts" aria-controls="panel-charts"
+              aria-selected="false" tabindex="-1">
+        <span class="nav-icon" aria-hidden="true">⌁</span>
+        <span>Charts</span>
+      </button>
+      <button id="tab-stations" type="button" role="tab"
+              data-tab="stations" aria-controls="panel-stations"
+              aria-selected="false" tabindex="-1">
+        <span class="nav-icon" aria-hidden="true">▦</span>
+        <span>Stations</span>
+      </button>
+    </nav>
+
+    <div class="unit-switch" role="group" aria-label="Unit system">
+      <button type="button" class="u on" data-u="m" aria-pressed="true">Metric</button>
+      <button type="button" class="u" data-u="ft" aria-pressed="false">Imperial</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section id="panel-inputs" class="panel surface"
+             role="tabpanel" aria-labelledby="tab-inputs" tabindex="0">
+      <div class="surface-heading">
+        <h2>Plan a trajectory</h2>
+        <p>Three steps from surface coordinates to drilling constraints.</p>
+        <div class="preset-row" role="group" aria-label="Planning presets">
+          <button type="button" class="preset" data-p="1">Standard lateral</button>
+          <button type="button" class="preset" data-p="2">Specified targets</button>
+          <button type="button" class="preset" data-p="3">Short lateral</button>
+        </div>
+      </div>
+
+      <div id="advisory" class="warn" role="alert" style="display:none"></div>
+
+      <div class="steps">
+        <section class="card step" aria-labelledby="surface-title">
+          <h3 id="surface-title"><span class="num">1</span> Surface Location</h3>
+
+          <label class="field" for="well">
+            <span>Well name</span>
+            <small id="well-help">Names this plan and its exports; text, usually a short well identifier.</small>
+          </label>
+          <input id="well" type="text" value="Well-01"
+                 autocomplete="off" aria-describedby="well-help">
+
+          <div class="seg" role="group" aria-label="Surface coordinate format">
+            <button type="button" class="cm on" data-m="ne" aria-pressed="true">North / East</button>
+            <button type="button" class="cm" data-m="ll" aria-pressed="false">Latitude / Longitude</button>
+          </div>
+
+          <div id="nebox">
+            <label class="field" for="north_in">
+              <span>Surface northing</span>
+              <small id="north-help">North coordinate in your project grid; m or ft, range depends on the grid.</small>
+            </label>
+            <div class="entry">
+              <input id="north_in" type="number" step="any" value="0"
+                     aria-describedby="north-help">
+              <select id="u_north" aria-label="Surface northing unit">
+                <option value="m">m</option><option value="ft">ft</option>
+              </select>
+            </div>
+
+            <label class="field" for="east_in">
+              <span>Surface easting</span>
+              <small id="east-help">East coordinate in the same project grid; m or ft, range depends on the grid.</small>
+            </label>
+            <div class="entry">
+              <input id="east_in" type="number" step="any" value="0"
+                     aria-describedby="east-help">
+              <select id="u_east" aria-label="Surface easting unit">
+                <option value="m">m</option><option value="ft">ft</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="llbox" style="display:none">
+            <label class="field" for="lat_in">
+              <span>Latitude</span>
+              <small id="latitude-help">Surface position north or south of the equator; degrees, −90 to 90.</small>
+            </label>
+            <div class="entry">
+              <input id="lat_in" type="number" min="-90" max="90" step="any"
+                     value="29.7604" aria-describedby="latitude-help">
+              <span class="suffix">°</span>
+            </div>
+
+            <label class="field" for="lon_in">
+              <span>Longitude</span>
+              <small id="longitude-help">Surface position east or west of Greenwich; degrees, −180 to 180.</small>
+            </label>
+            <div class="entry">
+              <input id="lon_in" type="number" min="-180" max="180" step="any"
+                     value="-95.3698" aria-describedby="longitude-help">
+              <span class="suffix">°</span>
+            </div>
+          </div>
+
+          <label class="field" for="rkb">
+            <span>RKB elevation</span>
+            <small id="rkb-help">Rotary kelly bushing elevation above the project datum; m or ft, survey-specific.</small>
+          </label>
+          <div class="entry">
+            <input id="rkb" type="number" step="any" value="0" aria-describedby="rkb-help">
+            <select id="u_rkb" aria-label="RKB elevation unit">
+              <option value="m">m</option><option value="ft">ft</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="card step" aria-labelledby="target-title">
+          <h3 id="target-title"><span class="num">2</span> Target Definition</h3>
+
+          <div class="seg" role="group" aria-label="Target definition mode">
+            <button type="button" class="tm on" data-t="lat" aria-pressed="true">Lateral only</button>
+            <button type="button" class="tm" data-t="spec" aria-pressed="false">Specified targets</button>
+          </div>
+
+          <div id="latbox">
+            <label class="field" for="latlen">
+              <span>Lateral length</span>
+              <small id="latlen-help">Length drilled along the reservoir; m or ft, commonly 500–3,000 m.</small>
+            </label>
+            <div class="entry">
+              <input id="latlen" type="number" min="0" step="any" value="1000"
+                     aria-describedby="latlen-help">
+              <select id="u_latlen" aria-label="Lateral length unit">
+                <option value="m">m</option><option value="ft">ft</option>
+              </select>
+            </div>
+
+            <label class="field" for="ltvd">
+              <span>Target TVD</span>
+              <small id="ltvd-help">True vertical depth of the lateral target; m or ft, commonly 1,000–4,000 m.</small>
+            </label>
+            <div class="entry">
+              <input id="ltvd" type="number" min="0" step="any" value="2000"
+                     aria-describedby="ltvd-help">
+              <select id="u_ltvd" aria-label="Target TVD unit">
+                <option value="m">m</option><option value="ft">ft</option>
+              </select>
+            </div>
+
+            <label class="field" for="dip">
+              <span>Reservoir dip / lateral inclination</span>
+              <small id="dip-help">Sets lateral inclination relative to horizontal: 90° is horizontal; degrees, 60–120.</small>
+            </label>
+            <div class="entry">
+              <input id="dip" type="number" min="60" max="120" step="0.1" value="90"
+                     aria-describedby="dip-help">
+              <span class="suffix">°</span>
+            </div>
+
+            <label class="field" for="lazi">
+              <span>Lateral azimuth <em>optional</em></span>
+              <small id="lazi-help">Lateral direction clockwise from north; degrees, 0–360; blank lets the solver choose.</small>
+            </label>
+            <div class="entry">
+              <input id="lazi" type="number" min="0" max="360" step="any"
+                     placeholder="Automatic" aria-describedby="lazi-help">
+              <span class="suffix">°</span>
+            </div>
+          </div>
+
+          <div id="specbox" style="display:none">
+            <fieldset class="tgt" data-i="0">
+              <legend>Target 1</legend>
+
+              <label class="field">
+                <span>Target northing</span>
+                <small>Target north coordinate in the project grid; m or ft, survey-specific.</small>
+                <input class="tn" type="number" step="any" value="1000">
+              </label>
+              <select class="tu" aria-label="Target northing unit">
+                <option value="m">m</option><option value="ft">ft</option>
+              </select>
+
+              <label class="field">
+                <span>Target easting</span>
+                <small>Target east coordinate in the project grid; m or ft, survey-specific.</small>
+                <input class="te" type="number" step="any" value="0">
+              </label>
+              <select class="tu" aria-label="Target easting unit">
+                <option value="m">m</option><option value="ft">ft</option>
+              </select>
+
+              <label class="field">
+                <span>Target TVD</span>
+                <small>Target true vertical depth; m or ft, commonly 1,000–4,000 m.</small>
+                <input class="tt" type="number" min="0" step="any" value="2000">
+              </label>
+              <select class="tu" aria-label="Specified target TVD unit">
+                <option value="m">m</option><option value="ft">ft</option>
+              </select>
+
+              <label class="field">
+                <span>Target inclination <em>optional</em></span>
+                <small>Well inclination at the target; degrees, 0–180; blank leaves it unconstrained.</small>
+                <input class="ti" type="number" min="0" max="180" step="any"
+                       placeholder="Unconstrained">
+              </label>
+
+              <label class="field">
+                <span>Target azimuth <em>optional</em></span>
+                <small>Well direction at the target; degrees, 0–360; blank leaves it unconstrained.</small>
+                <input class="ta" type="number" min="0" max="360" step="any"
+                       placeholder="Unconstrained">
+              </label>
+
+              <button type="button" class="rmtgt secondary">Remove target</button>
+            </fieldset>
+
+            <button id="addtgt" type="button" class="secondary">+ Add target</button>
+          </div>
+
+          <label class="field" for="tol">
+            <span>Tolerance</span>
+            <small id="tol-help">Hit radius the finished well may miss the target by; m or ft, typically 5–50 m.</small>
+          </label>
+          <div class="entry">
+            <input id="tol" type="number" min="0" step="any" value="10" aria-describedby="tol-help">
+            <select id="u_tol" aria-label="Target tolerance unit">
+              <option value="m">m</option><option value="ft">ft</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="card step" aria-labelledby="constraints-title">
+          <h3 id="constraints-title">
+            <span class="num">3</span> KOP &amp; Horizontal Displacement
+          </h3>
+
+          <label class="field" for="kop">
+            <span>Minimum KOP</span>
+            <small id="kop-help">Minimum kick-off point depth where the well starts turning; m or ft, typically 150–600 m.</small>
+          </label>
+          <div class="entry">
+            <input id="kop" type="number" min="0" step="any" value="150" aria-describedby="kop-help">
+            <select id="u_kop" aria-label="Kick-off point depth unit">
+              <option value="m">m</option><option value="ft">ft</option>
+            </select>
+          </div>
+
+          <label class="field" for="dls">
+            <span>Max DLS</span>
+            <small id="dls-help">Steepest allowed curvature; deg/30m or deg/100ft, typically 1.5–12 deg/30m.</small>
+          </label>
+          <div class="entry">
+            <input id="dls" type="number" min="0.01" step="any" value="3" aria-describedby="dls-help">
+            <select id="u_dls" aria-label="Maximum dogleg severity unit">
+              <option value="deg/30m">deg/30m</option>
+              <option value="deg/100ft">deg/100ft</option>
+            </select>
+          </div>
+
+          <label class="field" for="minbur">
+            <span>Min BUR</span>
+            <small id="minbur-help">Shallowest build rate allowed; deg/30m or deg/100ft, typically 0.5–3 deg/30m.</small>
+          </label>
+          <div class="entry">
+            <input id="minbur" type="number" min="0.01" step="any" value="1"
+                   aria-describedby="minbur-help">
+            <select id="u_minbur" aria-label="Minimum build rate unit">
+              <option value="deg/30m">deg/30m</option>
+              <option value="deg/100ft">deg/100ft</option>
+            </select>
+          </div>
+
+          <div class="seg" role="group" aria-label="Horizontal displacement mode">
+            <button type="button" class="hd on" data-h="unk" aria-pressed="true">Solve HD</button>
+            <button type="button" class="hd" data-h="kwn" aria-pressed="false">Known HD</button>
+          </div>
+
+          <div id="hdbanner" class="banner">
+            The solver will determine horizontal displacement to the lateral heel.
+          </div>
+
+          <div id="hdbox" style="display:none">
+            <label class="field" for="hdin">
+              <span>HD to heel</span>
+              <small id="hd-help">Horizontal distance from surface to lateral start; m or ft, project-specific and nonnegative.</small>
+            </label>
+            <div class="entry">
+              <input id="hdin" type="number" min="0" step="any" value="1000"
+                     aria-describedby="hd-help">
+              <select id="u_hdin" aria-label="Horizontal displacement unit">
+                <option value="m">m</option><option value="ft">ft</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="field" for="runs">
+            <span>Simulation budget</span>
+            <small id="runs-help">Number of search trials; count, default 500; larger budgets take longer.</small>
+          </label>
+          <input id="runs" type="number" min="1" step="1" value="500"
+                 aria-describedby="runs-help">
+        </section>
+      </div>
+
+      <footer class="generate-footer">
+        <p id="err" role="alert"></p>
+        <button id="go" type="button">Generate Top 3 Trajectories</button>
+      </footer>
+    </section>
+
+    <section id="panel-results" class="panel surface"
+             role="tabpanel" aria-labelledby="tab-results" tabindex="0" hidden>
+      <div class="surface-heading">
+        <h2>Top 3 candidates</h2>
+        <p>Compare the three strategies. Select a generated candidate to inspect its charts and stations.</p>
+      </div>
+
+      <div id="cands" aria-live="polite">
+        <article class="cand c1 placeholder">
+          <span class="candidate-rank">Candidate 01</span>
+          <h3>Shortest wellbore</h3>
+          <p>Minimize total drilled depth.</p>
+          <p>Awaiting generation — no calculated results yet.</p>
+        </article>
+        <article class="cand c2 placeholder">
+          <span class="candidate-rank">Candidate 02</span>
+          <h3>Smoothest path</h3>
+          <p>Minimize dogleg severity.</p>
+          <p>Awaiting generation — no calculated results yet.</p>
+        </article>
+        <article class="cand c3 placeholder">
+          <span class="candidate-rank">Candidate 03</span>
+          <h3>Deepest safe KOP</h3>
+          <p>Start the build as deep as the constraints allow.</p>
+          <p>Awaiting generation — no calculated results yet.</p>
+        </article>
+      </div>
+
+      <details class="raw-output">
+        <summary>Raw solver response</summary>
+        <pre id="out" aria-label="Raw solver response">No response yet.</pre>
+      </details>
+    </section>
+
+    <section id="panel-charts" class="panel surface"
+             role="tabpanel" aria-labelledby="tab-charts" tabindex="0" hidden>
+      <div class="surface-heading">
+        <h2>Trajectory views</h2>
+        <p>Inspect the generated paths in space, section and plan.</p>
+      </div>
+
+      <div id="tabs" role="group" aria-label="Chart view">
+        <button type="button" class="tab on" data-t="chart"
+                aria-pressed="true" aria-controls="chart">3D trajectory</button>
+        <button type="button" class="tab" data-t="vs"
+                aria-pressed="false" aria-controls="chart">Vertical section</button>
+        <button type="button" class="tab" data-t="plan"
+                aria-pressed="false" aria-controls="chart">Plan view</button>
+        <button type="button" class="tab" data-t="dls"
+                aria-pressed="false" aria-controls="chart">Dogleg severity</button>
+      </div>
+
+      <div id="chart" role="region" aria-label="Interactive trajectory chart"
+           aria-describedby="chart-help"></div>
+      <p id="chart-help" class="chart-note">
+        Generate a trajectory first. Use Plotly controls to inspect the plot;
+        numerical values are available in Stations.
+      </p>
+    </section>
+
+    <section id="panel-stations" class="panel surface"
+             role="tabpanel" aria-labelledby="tab-stations" tabindex="0" hidden>
+      <div class="surface-heading">
+        <h2>Survey stations</h2>
+        <p>Inspect the selected candidate’s calculated survey.</p>
+      </div>
+
+      <div class="search-field">
+        <label class="field" for="search">
+          <span>Search stations</span>
+          <small id="search-help">Filter by measured-depth digits or section text; no unit, blank shows all matching rows.</small>
+        </label>
+        <input id="search" type="search" placeholder="Measured depth or section…"
+               aria-describedby="search-help" autocomplete="off">
+      </div>
+
+      <div class="tblwrap" role="region" aria-label="Scrollable station table" tabindex="0">
+        <table id="sv">
+          <caption>
+            Solver-native values: distances in m, angles in degrees, DLS in deg/30m.
+            Up to 200 matching stations are displayed.
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Station</th>
+              <th scope="col">MD</th>
+              <th scope="col">Inc</th>
+              <th scope="col">Azi</th>
+              <th scope="col">TVD</th>
+              <th scope="col">North</th>
+              <th scope="col">East</th>
+              <th scope="col">VS</th>
+              <th scope="col">DLS</th>
+              <th scope="col">Section</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <aside id="convbox" aria-label="Unit converter">
+    <button id="convbtn" type="button" aria-expanded="false" aria-controls="convbody">
+      Converter
+    </button>
+
+    <div id="convbody" hidden>
+      <div class="converter-heading">
+        <h2>Length converter</h2>
+        <button id="convx" type="button" class="secondary" aria-label="Close converter">×</button>
+      </div>
+
+      <label class="field" for="c_ft">
+        <span>Convert to metres</span>
+        <small id="cft-help">Length to convert; choose ft or m, any finite survey value.</small>
+      </label>
+      <div class="entry">
+        <input id="c_ft" type="number" step="any" placeholder="Enter length"
+               aria-describedby="cft-help">
+        <select id="u_cft" aria-label="Source unit for conversion to metres">
+          <option value="ft">ft</option><option value="m">m</option>
+        </select>
+      </div>
+      <div class="cres"><output id="o_m" for="c_ft u_cft" aria-live="polite">—</output> m</div>
+
+      <label class="field" for="c_m">
+        <span>Convert to feet</span>
+        <small id="cm-help">Length to convert; choose m or ft, any finite survey value.</small>
+      </label>
+      <div class="entry">
+        <input id="c_m" type="number" step="any" placeholder="Enter length"
+               aria-describedby="cm-help">
+        <select id="u_cm" aria-label="Source unit for conversion to feet">
+          <option value="m">m</option><option value="ft">ft</option>
+        </select>
+      </div>
+      <div class="cres"><output id="o_ft" for="c_m u_cm" aria-live="polite">—</output> ft</div>
+    </div>
+  </aside>
+
+  <noscript>This planner requires JavaScript to switch surfaces and generate trajectories.</noscript>
+
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="app.js"></script>
+  <script>
+    function toSI(fieldId, selectId){var v=parseFloat(document.getElementById(
+    fieldId).value)||0;var u=(document.getElementById(selectId)||{}).value||"m";
+    return u==="ft"?v*0.3048:v;}
+
+    // shortcut: this helper converts lengths only; integrate rate conversion
+    // in the request builder before using imperial drilling constraints.
+
+    (function () {
+      const tabs = Array.from(document.querySelectorAll("[data-tab]"));
+      const panels = Array.from(document.querySelectorAll(".surface"));
+
+      function showPanel(name, focusTab) {
+        const selected = tabs.find(tab => tab.dataset.tab === name);
+        const panel = document.getElementById("panel-" + name);
+        if (!selected || !panel) return;
+
+        tabs.forEach(tab => {
+          const active = tab === selected;
+          tab.setAttribute("aria-selected", String(active));
+          tab.tabIndex = active ? 0 : -1;
+        });
+        panels.forEach(item => { item.hidden = item !== panel; });
+        if (focusTab) selected.focus();
+
+        if (name === "charts") {
+          requestAnimationFrame(function () {
+            const chart = document.getElementById("chart");
+            if (chart && chart.data && window.Plotly && window.Plotly.Plots) {
+              window.Plotly.Plots.resize(chart);
+            }
+          });
+        }
+      }
+
+      tabs.forEach((tab, index) => {
+        tab.addEventListener("click", () => showPanel(tab.dataset.tab, false));
+        tab.addEventListener("keydown", event => {
+          let next;
+          if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+          if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+          if (event.key === "Home") next = 0;
+          if (event.key === "End") next = tabs.length - 1;
+          if (next === undefined) return;
+          event.preventDefault();
+          showPanel(tabs[next].dataset.tab, true);
+        });
+      });
+
+      // Preserve app.js handlers while keeping visual/accessible state aligned.
+      [".cm", ".tm", ".hd", ".u", "#tabs .tab"].forEach(selector => {
+        const buttons = Array.from(document.querySelectorAll(selector));
+        buttons.forEach(button => {
+          button.addEventListener("click", () => {
+            buttons.forEach(item => {
+              item.classList.toggle("on", item === button);
+              item.setAttribute("aria-pressed", String(item === button));
+            });
+            if (selector === ".cm") {
+              const ne = document.getElementById("nebox");
+              if (ne) ne.style.display = button.dataset.m === "ne" ? "block" : "none";
+            }
+          });
+        });
+      });
+
+      // Clone complete target fields rather than the legacy abbreviated markup.
+      const spec = document.getElementById("specbox");
+      const add = document.getElementById("addtgt");
+      const firstTarget = spec && spec.querySelector(".tgt");
+      const targetTemplate = firstTarget && firstTarget.cloneNode(true);
+
+      function numberTargets() {
+        if (!spec) return;
+        const targets = Array.from(spec.querySelectorAll(".tgt"));
+        targets.forEach((target, index) => {
+          target.dataset.i = String(index);
+          const legend = target.querySelector("legend");
+          if (legend) legend.textContent = "Target " + (index + 1);
+          const remove = target.querySelector(".rmtgt");
+          if (remove) {
+            remove.disabled = targets.length === 1;
+            remove.setAttribute("aria-label", "Remove target " + (index + 1));
+          }
+        });
+      }
+
+      if (add && spec && targetTemplate) {
+        add.onclick = function () {
+          const target = targetTemplate.cloneNode(true);
+          spec.insertBefore(target, add);
+          numberTargets();
+          const input = target.querySelector("input");
+          if (input) input.focus();
+        };
+        spec.addEventListener("click", event => {
+          const remove = event.target.closest(".rmtgt");
+          if (!remove || !spec.contains(remove) || remove.disabled) return;
+          const target = remove.closest(".tgt");
+          if (target) target.remove();
+          numberTargets();
+          add.focus();
+        });
+        numberTargets();
+      }
+
+      const box = document.getElementById("convbox");
+      const button = document.getElementById("convbtn");
+      const close = document.getElementById("convx");
+      const body = document.getElementById("convbody");
+      let pinned = false;
+
+      function setConverter(open) {
+        if (!box || !button || !body) return;
+        box.hidden = false;
+        button.style.display = "";
+        body.hidden = !open;
+        button.setAttribute("aria-expanded", String(open));
+      }
+
+      if (box && button && close && body) {
+        button.onclick = function () {
+          pinned = !pinned;
+          setConverter(pinned);
+        };
+        close.onclick = function () {
+          pinned = false;
+          setConverter(false);
+          button.focus();
+        };
+        box.addEventListener("pointerenter", event => {
+          if (event.pointerType === "mouse") setConverter(true);
+        });
+        box.addEventListener("pointerleave", () => {
+          if (!pinned && !body.contains(document.activeElement)) setConverter(false);
+        });
+        box.addEventListener("focusout", () => {
+          requestAnimationFrame(() => {
+            if (!pinned && !box.contains(document.activeElement) && !box.matches(":hover")) {
+              setConverter(false);
+            }
+          });
+        });
+        box.addEventListener("keydown", event => {
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          pinned = false;
+          setConverter(false);
+          button.focus();
+        });
+        setConverter(false);
+      }
+
+      // Run after app.js's converter initializer so source-unit selects work.
+      function initConverterFields() {
+        [
+          ["c_ft", "u_cft", "o_m", 1],
+          ["c_m", "u_cm", "o_ft", 1 / 0.3048]
+        ].forEach(([inputId, selectId, outputId, factor]) => {
+          const input = document.getElementById(inputId);
+          const select = document.getElementById(selectId);
+          const output = document.getElementById(outputId);
+          if (!input || !select || !output) return;
+          const update = function () {
+            output.textContent = input.value === "" || !Number.isFinite(Number(input.value))
+              ? "—"
+              : (toSI(inputId, selectId) * factor).toFixed(3);
+          };
+          input.oninput = update;
+          select.onchange = update;
+        });
+      }
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initConverterFields);
+      } else {
+        initConverterFields();
+      }
+
+      showPanel("inputs", false);
+
+      // Small structural self-check for the new navigation.
+      console.assert(
+        tabs.length === 4 &&
+        tabs.every(tab => document.getElementById(tab.getAttribute("aria-controls"))) &&
+        panels.filter(panel => !panel.hidden).length === 1,
+        "Expected four connected surface tabs and exactly one visible panel."
+      );
+    })();
+  </script>
+
+<script>
+
+(() => {
+  const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+  const panels = "#inputs, #results, #charts, #stations, [role='tabpanel']";
+  const counts = new WeakMap();
+  const visible = el => el.getClientRects().length > 0 &&
+    getComputedStyle(el).visibility !== "hidden" &&
+    !el.closest("[hidden], [aria-hidden='true']");
+  const ease = t => 1 - (1 - t) ** 3;
+  let shown = new Set();
+
+  console.assert(ease(0) === 0 && ease(1) === 1, "Count easing endpoints");
+
+  function countUp(el) {
+    // shortcut: data-count is a plain decimal; keep units in sibling elements.
+    const raw = el.dataset.count?.trim();
+    if (!raw || !/^[+-]?\d+(?:\.\d+)?$/.test(raw)) return;
+    const target = Number(raw);
+    if (!Number.isFinite(target)) return;
+
+    const previous = counts.get(el);
+    if (previous?.raw === raw && motion.matches) return;
+    if (previous) cancelAnimationFrame(previous.frame);
+
+    const state = { raw, frame: 0 };
+    counts.set(el, state);
+    const finish = () => { el.textContent = raw; };
+
+    if (!motion.matches || el.closest("[aria-live], [role='status'], [role='alert']")) {
+      finish();
+      return;
+    }
+
+    const digits = Math.min(raw.split(".")[1]?.length || 0, 100);
+    const start = performance.now();
+    function tick(now) {
+      if (!el.isConnected) return;
+      const t = Math.min((now - start) / 500, 1);
+      if (!motion.matches || t === 1) return finish();
+      el.textContent = (target * ease(t)).toFixed(digits);
+      state.frame = requestAnimationFrame(tick);
+    }
+    state.frame = requestAnimationFrame(tick);
+  }
+
+  function countResults(root = document) {
+    root.querySelectorAll("[data-count]").forEach(el => {
+      if (visible(el) || !motion.matches) countUp(el);
+    });
+  }
+
+  function replay(el, name) {
+    el.classList.remove(name);
+    if (!motion.matches) return;
+    void el.offsetWidth;
+    el.classList.add(name);
+  }
+
+  function sync() {
+    const next = new Set();
+    document.querySelectorAll(`${panels}, #convbox`).forEach(el => {
+      const name = el.id === "convbox" ? "converter-enter" : "panel-enter";
+      if (!motion.matches) el.classList.remove(name);
+      if (!visible(el)) return;
+      next.add(el);
+      if (!shown.has(el)) replay(el, name);
+    });
+    shown = next;
+    countResults();
+  }
+
+  function init() {
+    // Observe existing tab/converter switching; never replace their handlers.
+    document.addEventListener("animationend", event => {
+      const name = {
+        panelIn: "panel-enter",
+        converterIn: "converter-enter"
+      }[event.animationName];
+      if (name) event.target.classList.remove(name);
+    });
+
+    new MutationObserver(records => {
+      if (records.some(r => r.type === "attributes" ||
+        [...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 1))) sync();
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["hidden", "class", "style", "aria-hidden", "data-count"]
+    });
+
+    motion.addEventListener("change", sync);
+    sync();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else init();
+})();
+
+</script>
+</body>
+</html>
