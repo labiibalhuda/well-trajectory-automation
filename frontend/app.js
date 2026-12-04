@@ -10,6 +10,7 @@ document.getElementById("go").onclick=async()=>{
     if(await showAdvisory(r))return;
     const d=await r.json();
     document.getElementById("out").textContent=JSON.stringify(d,null,2);
+    window.__lastResponse=d;
     renderCards(d); wireCards(d);
     window.__lastCands=d.candidates;
     draw3d(d.candidates);
@@ -19,12 +20,12 @@ document.getElementById("go").onclick=async()=>{
 function draw3d(cands){
   const colors=["#C85A32","#2A6F68","#C98A2C"];
   const traces=(cands||[]).map((c,i)=>({
-    x:(c.stations||[]).map(s=>s.north), y:(c.stations||[]).map(s=>s.east),
-    z:(c.stations||[]).map(s=>-s.tvd), mode:"lines", type:"scatter3d",
+    x:(c.stations||[]).map(s=>displayLength(s.north)), y:(c.stations||[]).map(s=>displayLength(s.east)),
+    z:(c.stations||[]).map(s=>-displayLength(s.tvd)), mode:"lines", type:"scatter3d",
     name:"Cand "+(i+1), line:{width:6,color:colors[i]}}));
   if(!traces.length||typeof Plotly==="undefined") return;
   Plotly.newPlot("chart", traces, {margin:{l:0,r:0,t:30,b:0}, scene:{
-    xaxis:{title:"North"}, yaxis:{title:"East"}, zaxis:{title:"-TVD"}}}, {responsive:true});
+    xaxis:{title:"North ("+lengthUnit()+")"}, yaxis:{title:"East ("+lengthUnit()+")"}, zaxis:{title:"-TVD ("+lengthUnit()+")"}}}, {responsive:true});
 }
 document.querySelectorAll(".preset").forEach(b=>b.onclick=()=>{
   tvd.value=b.dataset.tvd; lat.value=b.dataset.lat; dls.value=b.dataset.dls;
@@ -34,16 +35,18 @@ function drawTab(kind,c){
   if(typeof Plotly==="undefined"||!c||!c.length)return;
   const k=["#C85A32","#2A6F68","#C98A2C"],el=document.getElementById("chart");
   if(kind==="chart"){
-    Plotly.newPlot(el,c.map((x,i)=>({x:x.stations.map(s=>s.north),y:x.stations.map(s=>s.east),
-      z:x.stations.map(s=>-s.tvd),mode:"lines",type:"scatter3d",name:"C"+(i+1),
+    Plotly.newPlot(el,c.map((x,i)=>({x:x.stations.map(s=>displayLength(s.north)),y:x.stations.map(s=>displayLength(s.east)),
+      z:x.stations.map(s=>-displayLength(s.tvd)),mode:"lines",type:"scatter3d",name:"C"+(i+1),
       line:{width:6,color:k[i]}})),{margin:{l:0,r:0,t:30,b:0},scene:{xaxis:{title:"North"},
-      yaxis:{title:"East"},zaxis:{title:"-TVD"}}},{responsive:true});return;
+      yaxis:{title:"East ("+lengthUnit()+")"},zaxis:{title:"-TVD ("+lengthUnit()+")"}}},{responsive:true});return;
   }
   const m={vs:["tvd","vs","TVD","VS"],plan:["north","east","North","East"],dls:["md","dls","MD","DLS"]};
   const [a,b,x,y]=m[kind]||m.vs;
-  Plotly.newPlot(el,c.map((x2,i)=>({x:x2.stations.map(s=>s[a]),y:x2.stations.map(s=>s[b]),
+  Plotly.newPlot(el,c.map((x2,i)=>({x:x2.stations.map(s=>kind==="dls"?displayLength(s[a]):displayLength(s[a])),
+    y:x2.stations.map(s=>kind==="dls"?displayDls(s[b]):displayLength(s[b])),
     mode:"lines",type:"scatter",name:"C"+(i+1),line:{color:k[i],width:2}})),
-    {margin:{l:50,r:20,t:30,b:40},title:kind.toUpperCase(),xaxis:{title:x},yaxis:{title:y}},
+    {margin:{l:50,r:20,t:30,b:40},title:kind.toUpperCase(),
+      xaxis:{title:x+" ("+lengthUnit()+")"},yaxis:{title:y+" ("+(kind==="dls"?dlsUnit():lengthUnit())+")"}},
     {responsive:true});
 }
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>window.__lastCands&&drawTab(b.dataset.t,window.__lastCands));
@@ -69,52 +72,99 @@ document.querySelectorAll(".cm").forEach(b=>b.onclick=()=>{
 });
 const PRESETS={
  1:{tmode:"unk",latlen:1000,ltvd:2000,dip:90,dls:3,kop:150},
- 2:{tmode:"spec",targets:[[800,0,2000],[1600,50,2100],[2400,100,2200]],dls:2.5,kop:200},
+ 2:{tmode:"spec",targets:[[700,0,2000],[850,0,2000],[1000,0,2000]],dls:2.5,kop:200},
  3:{tmode:"lat",latlen:500,ltvd:1200,dip:95,dls:4,kop:120}};
 function applyPreset(n){
   const p=PRESETS[n]; if(!p)return;
+  setDisplayUnit("m");
   dls.value=p.dls; kop.value=p.kop;
-  if(p.tmode==="lat"){document.querySelector('.tm[data-t="lat"]').click();
-    latlen.value=p.latlen; ltvd.value=p.ltvd; dip.value=p.dip;}
-  else if(p.tmode==="spec"){document.querySelector('.tm[data-t="spec"]').click();}
+  if(p.tmode==="lat"){
+    document.querySelector('.tm[data-t="lat"]').click();
+    latlen.value=p.latlen; ltvd.value=p.ltvd; dip.value=p.dip;
+  } else if(p.tmode==="spec"){
+    document.querySelector('.tm[data-t="spec"]').click();
+    const box=document.getElementById("specbox");
+    [...box.querySelectorAll(".tgt")].slice(1).forEach(el=>el.remove());
+    const values=p.targets||[];
+    values.forEach((target,index)=>{
+      if(index>0) document.getElementById("addtgt").click();
+      const el=box.querySelectorAll(".tgt")[index];
+      if(!el)return;
+      el.querySelector(".tn").value=target[0];
+      el.querySelector(".te").value=target[1];
+      el.querySelector(".tt").value=target[2];
+      el.querySelectorAll(".tu").forEach(select=>select.value="m");
+    });
+  }
+}
+function valueInMetres(input, unitSelect){
+  const value = Number(input.value);
+  if (!Number.isFinite(value)) return null;
+  return unitSelect && unitSelect.value === "ft" ? value * 0.3048 : value;
 }
 function buildTargets(){
-  return [...document.querySelectorAll("#specbox .tgt")].map(el=>({
-    name:"Target "+(+el.dataset.i+1),
-    location:{mode:"NE",north:toSI(el.querySelector(".tn").id,"u_north"),
-              east:toSI(el.querySelector(".te").id,"u_east")},
-    tvd:+el.querySelector(".tt").value,
-    inclination:el.querySelector(".ti").value===""?null:+el.querySelector(".ti").value,
-    azimuth:el.querySelector(".ta").value===""?null:+el.querySelector(".ta").value,
-    tolerance_radius:+(document.getElementById("tol").value||5)}));
+  const tol = valueInMetres(document.getElementById("tol"), document.getElementById("u_tol")) ?? 5;
+  return [...document.querySelectorAll("#specbox .tgt")].map((el, index)=>{
+    const units = el.querySelectorAll(".tu");
+    return {
+      name: el.querySelector("legend")?.textContent || `Target ${index+1}`,
+      location:{mode:"NE",
+        north:valueInMetres(el.querySelector(".tn"), units[0]),
+        east:valueInMetres(el.querySelector(".te"), units[1])},
+      tvd:valueInMetres(el.querySelector(".tt"), units[2]),
+      inclination:el.querySelector(".ti").value===""?null:Number(el.querySelector(".ti").value),
+      azimuth:el.querySelector(".ta").value===""?null:Number(el.querySelector(".ta").value),
+      tolerance_radius:tol
+    };
+  });
 }
 function buildRequest(){
   const lm=document.getElementById("llbox").style.display!=="none";
   const om=document.querySelector(".tm.on").dataset.t==="lat";
   const hk=document.querySelector(".hd.on").dataset.h==="kwn";
+  const dlsFactor = document.getElementById("u_dls").value === "deg/100ft" ? (30/30.48) : 1;
+  const surface = lm
+    ? {mode:"LATLON",latitude:Number(lat_in.value),longitude:Number(lon_in.value)}
+    : {mode:"NE",north:valueInMetres(north_in,document.getElementById("u_north")),
+       east:valueInMetres(east_in,document.getElementById("u_east"))};
   return {well_name:document.getElementById("well").value||"Well-01",
-    surface:lm?{mode:"LATLON",latitude:+lat_in.value,longitude:+lon_in.value}
-      :{mode:"NE",north:+north_in.value,east:+east_in.value},
-    lateral_only:{enabled:om,lateral_length:om?+latlen.value:null,
-      target_tvd:om?+ltvd.value:null,reservoir_dip_inc:om?+dip.value:90,
-      target_azimuth:om&&lazi.value!==""?+lazi.value:null},
+    surface,
+    lateral_only:{enabled:om,
+      lateral_length:om?valueInMetres(latlen,document.getElementById("u_latlen")):null,
+      target_tvd:om?valueInMetres(ltvd,document.getElementById("u_ltvd")):null,
+      reservoir_dip_inc:om?Number(dip.value):90,
+      target_azimuth:om&&lazi.value!==""?Number(lazi.value):null},
     targets:om?[]:buildTargets(),
-    constraints:{unit_system:"metric",rkb_elevation:+rkb.value||0,
-      min_kop:+kop.value,max_dls:+dls.value,min_bur:+minbur.value||1,
+    constraints:{unit_system:"metric",
+      rkb_elevation:valueInMetres(rkb,document.getElementById("u_rkb")) ?? 0,
+      min_kop:valueInMetres(kop,document.getElementById("u_kop")) ?? 150,
+      max_dls:Number(dls.value)*dlsFactor,
+      min_bur:Number(minbur.value)*((document.getElementById("u_minbur").value==="deg/100ft")?(30/30.48):1),
       station_interval:30,hd_mode:hk?"KNOWN":"UNKNOWN",
-      known_hd_to_heel:hk?+hdin.value:null,
-      simulation_budget:+runs.value||500}};
+      known_hd_to_heel:hk?valueInMetres(hdin,document.getElementById("u_hdin")):null,
+      simulation_budget:Number(runs.value)||500}};
 }
 function validate(){
-  const mk=+kop.value;
-  const tt=+ltvd.value||+(document.querySelector(".tt")||{}).value||0;
   const err=document.getElementById("err");
-  if(err&&mk>=tt&&tt>0){
-    err.textContent="Min KOP ("+mk+" m) must be shallower than Target TVD ("+tt+" m)";
-    return false;
+  const specified=document.querySelector(".tm.on").dataset.t==="spec";
+  const targets=specified?buildTargets():[];
+  const minKop=valueInMetres(kop,document.getElementById("u_kop")) ?? 0;
+  let message="";
+  if(specified){
+    if(!targets.length) message="Add at least one target.";
+    else if(targets.some(t=>t.north===null||t.east===null||t.tvd===null||t.tvd<=0))
+      message="Every target needs valid Northing, Easting and positive TVD values.";
+    else if(targets.some((t,i)=>i>0 && t.tvd<targets[i-1].tvd))
+      message="Targets must be entered in drilling order (increasing TVD).";
+    else if(targets.some(t=>minKop>=t.tvd))
+      message="Minimum KOP must be shallower than the target TVD.";
+  } else {
+    const targetTvd=valueInMetres(ltvd,document.getElementById("u_ltvd"));
+    if(targetTvd===null||targetTvd<=minKop)
+      message="Minimum KOP must be shallower than the positive target TVD.";
   }
-  if(err)err.textContent="";
-  return true;
+  if(err)err.textContent=message;
+  return !message;
 }
 async function showAdvisory(resp){
   const box=document.getElementById("advisory");
@@ -136,12 +186,13 @@ function renderCards(d){
     return `<div class="cand c${i+1}" data-r="${c.rank||i+1}">
     <h3>#${c.rank||i+1} · ${c.strategy_label||titles[i]||"Candidate"}</h3>
     <div class="kpi">
-    <span data-count="${Math.round(p.kop||0)}"><b>KOP</b> ${Math.round(p.kop||0)} m</span>
-    <span data-count="${p.bur||0}"><b>BUR</b> ${p.bur||0}</span>
-    <span data-count="${Math.round(p.td||0)}"><b>TD</b> ${Math.round(p.td||0)} m</span>
-    <span data-count="${Math.round(p.hd_to_heel||0)}"><b>HD to Heel</b> ${Math.round(p.hd_to_heel||0)} m</span>
-    <span data-count="${p.max_dls||0}"><b>Max DLS</b> ${p.max_dls||0}</span>
+    <span><b>KOP</b> ${displayLength(p.kop).toFixed(1)} ${lengthUnit()}</span>
+    <span><b>BUR</b> ${displayDls(p.bur).toFixed(2)} ${dlsUnit()}</span>
+    <span><b>TD</b> ${displayLength(p.td).toFixed(1)} ${lengthUnit()}</span>
+    <span><b>HD to Heel</b> ${displayLength(p.hd_to_heel).toFixed(1)} ${lengthUnit()}</span>
+    <span><b>Max DLS</b> ${displayDls(p.max_dls).toFixed(2)} ${dlsUnit()}</span>
     <span data-count="${Math.round(p.hold_inclination||0)}"><b>Hold Inc</b> ${Math.round(p.hold_inclination||0)}°</span></div>
+    <p class="target-status">${c.within_tolerance ? "Target(s) within tolerance" : "Target miss: "+displayLength(c.hit_error_m||0).toFixed(1)+" "+lengthUnit()+" from final target"}</p>
     <div class="ex"><a href="${(c.export_urls||{}).csv||"#"}" download>CSV</a>
     <a href="${(c.export_urls||{}).md||"#"}" download>MD</a>
     <a href="${(c.export_urls||{}).html||"#"}" target="_blank">HTML</a></div></div>`;
@@ -149,17 +200,20 @@ function renderCards(d){
 }
 document.getElementById("addtgt").onclick=()=>{
   const box=document.getElementById("specbox");
+  const template=box.querySelector(".tgt");
   const n=box.querySelectorAll(".tgt").length;
-  const d=document.createElement("div");
-  d.className="tgt"; d.dataset.i=n;
-  d.innerHTML='<label>T'+(n+1)+' North (m)<input class="tn" type="number" value="0"></label>'+
-    '<label>T'+(n+1)+' East (m)<input class="te" type="number" value="0"></label>'+
-    '<label>TVD (m)<input class="tt" type="number" value="2100"></label>'+
-    '<button class="rmtgt" style="background:#A8322D;color:#fff;border:0;border-radius:6px;'+
-    'padding:4px 8px;cursor:pointer">× Remove</button>';
-  box.insertBefore(d, document.getElementById("addtgt"));
+  const d=template.cloneNode(true);
+  d.dataset.i=n;
+  d.querySelector("legend").textContent="Target "+(n+1);
+  d.querySelectorAll("input").forEach(input=>{input.value="";});
+  d.querySelectorAll(".tu").forEach(select=>{select.value=window.__displayUnit||"m";});
   d.querySelector(".rmtgt").onclick=()=>d.remove();
+  box.insertBefore(d,document.getElementById("addtgt"));
 };
+document.querySelectorAll(".rmtgt").forEach(button=>button.onclick=()=>{
+  const targets=document.querySelectorAll("#specbox .tgt");
+  if(targets.length>1)button.closest(".tgt").remove();
+});
 document.querySelectorAll(".tm").forEach(b=>b.onclick=()=>{
   document.querySelectorAll(".tm").forEach(x=>x.classList.remove("on"));
   b.classList.add("on");
@@ -181,11 +235,11 @@ function fillTable2(st){
   const q=(document.getElementById("search")||{}).value||"";
   const rows=st.filter(s=>!q||String(Math.round(s.md)).includes(q)||
     (s.section_type||"").includes(q)).slice(0,200);
-  tb.innerHTML=rows.map(s=>`<tr><td>${s.station_no||""}</td><td>${Math.round(s.md)}</td>
+  tb.innerHTML=rows.map(s=>`<tr><td>${s.station_no||""}</td><td>${displayLength(s.md).toFixed(1)}</td>
   <td>${(s.inc||0).toFixed(1)}</td><td>${(s.azi||0).toFixed(1)}</td>
-  <td>${(s.tvd||0).toFixed(1)}</td><td>${(s.north||0).toFixed(1)}</td>
-  <td>${(s.east||0).toFixed(1)}</td><td>${(s.vs||0).toFixed(1)}</td>
-  <td>${(s.dls||0).toFixed(2)}</td><td>${s.section_type||""}</td></tr>`).join("");
+  <td>${displayLength(s.tvd).toFixed(1)}</td><td>${displayLength(s.north).toFixed(1)}</td>
+  <td>${displayLength(s.east).toFixed(1)}</td><td>${displayLength(s.vs).toFixed(1)}</td>
+  <td>${displayDls(s.dls).toFixed(2)}</td><td>${s.section_type||""}</td></tr>`).join("");
 }
 
 function wireCards(d){
@@ -224,9 +278,4 @@ function uVal(id,sel){const v=parseFloat(document.getElementById(id).value);
   const u=(document.getElementById(sel)||{}).value||"m";
   return isNaN(v)?0:(u==="ft"?v*0.3048:v);}
 
-(function(){const _br=window.buildRequest;if(!_br)return;
- window.buildRequest=function(){const b=_br();
-  if(b.lateral_only&&b.lateral_only.enabled){
-   b.lateral_only.lateral_length=uVal("latlen","u_latlen");
-   b.lateral_only.target_tvd=uVal("ltvd","u_ltvd");}
-  return b;};})();
+;

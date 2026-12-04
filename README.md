@@ -28,9 +28,9 @@ Plotly is bundled in `frontend/vendor/`.
 |---|---|
 | **Geodesy** | Auto UTM zone from Lat/Lon (pyproj), local N/E origin shift, RKB datum |
 | **Survey math** | Minimum curvature interpolation, DLS, vertical section |
-| **Solver** | J-type, S-type, dipping lateral, multi-segment chaining, station lists |
+| **Solver** | J-type, S-type, dipping lateral, specified-target vertical/build/hold solving, station lists |
 | **Optimizer** | Latin Hypercube sampling over (KOP, BUR), normalized multi-objective scoring, Top-3 selection with strategy separation |
-| **UI** | Warm "1-look" 3-step layout, presets, Option A/B target modes, Unknown/Known HD, drilling-limits accordion, 4 Plotly tabs, survey table |
+| **UI** | Warm "1-look" 3-step layout, presets, Option A/B target modes, Unknown/Known HD, metric/imperial input and result conversion, 4 Plotly tabs, survey table |
 | **Exports** | CSV survey, Markdown summary, standalone HTML report (Plotly inlined, opens offline in any browser) |
 | **Edge cases** | Infeasible-DLS 422 with suggested BUR, azimuth wrap-around, zero-displacement vertical wells |
 
@@ -42,7 +42,7 @@ Plotly is bundled in `frontend/vendor/`.
 backend/core/    geodesy · survey · solver · optimizer · exporter
 backend/api/     /api/optimize, /api/export/{csv,md,html}
 frontend/        index.html · styles.css · app.js · vendor/plotly.min.js
-tests/           20 pytest cases (geodesy, survey, solver, optimizer, api)
+tests/           22 pytest cases (geodesy, survey, solver, optimizer, api)
 ```
 
 ---
@@ -57,7 +57,7 @@ tests/           20 pytest cases (geodesy, survey, solver, optimizer, api)
 
 ## Current state
 
-Verified: **20 tests pass**; all endpoints 200; candidate spread honors the
+Verified: **22 tests pass**; all endpoints 200; candidate spread honors the
 PLAN section 2.4 separation rule (ΔKOP ≥ 25 m or ΔBUR ≥ 0.25 °/30m).
 See [`CHECKPOINT.md`](CHECKPOINT.md) for the verified state and the remaining deltas.
 

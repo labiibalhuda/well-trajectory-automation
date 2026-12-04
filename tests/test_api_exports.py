@@ -30,3 +30,34 @@ def test_target_coords_change_result():
     fa = [(c["summary_parameters"]["kop"], c["summary_parameters"]["target_azimuth"]) for c in a["candidates"]]
     fb = [(c["summary_parameters"]["kop"], c["summary_parameters"]["target_azimuth"]) for c in b["candidates"]]
     assert fa != fb, "target north/east/azimuth had no effect on the result"
+
+
+
+def test_specified_target_is_hit_and_surface_offsets_are_applied():
+    payload = {
+        "surface": {"mode": "NE", "north": 100, "east": 50},
+        "targets": [{"location": {"mode": "NE", "north": 1100, "east": 50},
+                     "tvd": 2000, "tolerance_radius": 5}],
+        "constraints": {"min_kop": 150, "min_bur": 1, "max_dls": 3}
+    }
+    response = c.post("/api/optimize", json=payload)
+    assert response.status_code == 200
+    best = response.json()["candidates"][0]
+    assert best["within_tolerance"] is True
+    assert best["hit_error_m"] <= 5
+
+
+def test_aligned_intermediate_and_final_targets_are_checked():
+    payload = {
+        "targets": [
+            {"name": "Heel", "location": {"mode": "NE", "north": 700, "east": 0},
+             "tvd": 2000, "tolerance_radius": 5},
+            {"name": "TD", "location": {"mode": "NE", "north": 1000, "east": 0},
+             "tvd": 2000, "tolerance_radius": 5}
+        ],
+        "constraints": {"min_kop": 150, "min_bur": 1, "max_dls": 3}
+    }
+    response = c.post("/api/optimize", json=payload)
+    assert response.status_code == 200
+    assert response.json()["candidates"][0]["within_tolerance"] is True
+    assert max(response.json()["candidates"][0]["target_errors_m"]) <= 5
